@@ -1,4 +1,4 @@
-# Thesis — Sentinel-2 Bark-Beetle Damage Mapping
+# Thesis - Bark-Beetle Damage Mapping
 
 This repository hosts the **thesis materials** for the project on mapping **bark-beetle forest damage** from **Sentinel-2** imagery using transfer learning (ResNet-50 pretrained on BigEarthNet) and change detection (Euclidean / SAM + Otsu).
 
