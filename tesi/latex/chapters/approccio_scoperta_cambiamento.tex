@@ -1,0 +1,94 @@
+\chapter{Approccio proposto per la scoperta del cambiamento}
+    \label{chap:approccio_scoperta_cambiamento}
+
+    \section{Descrizione generale}
+
+        In questo capitolo viene descritto l'approccio adottato per la scoperta del cambiamento (\textit{change detection}) tra due immagini satellitari acquisite in tempi differenti, con l'obiettivo di identificare le aree che hanno subito modifiche nel tempo, assumendo che tali cambiamenti, siano indicativi di un attacco del bostrico tipografo. In base a questa assunzione, il metodo etichetta come \textit{damaged} le aree in cui è stato rilevato un cambiamento e come \textit{healthy} quelle che non hanno mostrato variazioni.
+
+        A differenza della segmentazione semantica, che analizza una singola immagine per classificare ogni pixel, la \textit{change detection} si basa sul confronto tra due immagini della stessa zona geografica, acquisite in momenti distinti. L'idea di base è che, osservando lo stesso punto della superficie terrestre in due momenti diversi, si possa determinare se è avvenuto un cambiamento.
+
+        Le immagini di Sentinel-2 considerate appartengono a due istanti temporali distinti, indicati come $t_1$ e $t_2$. Ogni area geografica è rappresentata da due immagini acquisite nei tempi $t_1$ e $t_2$, spazialmente allineate, in modo che i pixel corrispondenti nelle due immagini rappresentino lo stesso punto geografico.
+        
+        Per ogni coppia di immagini, vengono estratte le \textit{patch}, ovvero porzioni locali delle immagini, centrando ogni \textit{patch} attorno ai pixel di interesse. Quindi ogni pixel è rappresentato da un'immagine che ha il pixel di interesse al centro ed include anche i suoi vicini, consentendo al sistema di considerare non solo il valore del pixel centrale ma anche il contesto spaziale circostante, utile per identificare meglio eventuali modifiche. Le dimensioni di queste \textit{patch} sono determinate da un raggio definito in fase di \textit{preprocessing}, che in questo caso è fissato a 2. Questo processo è spiegato in dettaglio nella Sezione~\ref{sec:descrizione_generale_segmentazione}.
+
+        L'approccio adottato è di tipo non supervisionato, cioè non richiede etichette di \textit{ground truth} per indicare quali aree sono cambiate e quali no. Questo è un vantaggio importante, poiché nel contesto ambientale ottenere dati etichettati affidabili è spesso difficile e costoso, rendendo la \textit{change detection} particolarmente adatta per questi scenari.
+
+        Il metodo impiegato si basa su una tecnica chiamata \textit{Deep Change Vector Analysis} (Deep-CVA). Questa tecnica sfrutta un modello di \textit{deep learning} pre-addestrato per trasformare ogni \textit{patch} in un vettore numerico (\textit{embedding}), che rappresenta in modo compatto le caratteristiche dell'area osservata. In particolare, l'\textit{embedding} viene estratto dal penultimo \textit{layer} del modello convoluzionale, ovvero prima dello strato finale di classificazione. Questi vettori vengono poi confrontati tra le due immagini (prima e dopo), e se la differenza tra i vettori è elevata, il sistema conclude che in quella zona è avvenuto un cambiamento.
+
+
+        Per ottenere queste rappresentazioni, è stato utilizzato lo stesso modello introdotto nella Sezione~\ref{sec:modello_di_classificazione}. Tuttavia, in questo caso, la testa di classificazione del modello è stata rimossa, poiché l'obiettivo non è più classificare direttamente i pixel, ma ottenere solo le rappresentazioni da confrontare. Ogni \textit{patch} (proveniente sia dall'immagine del 2019 che dal 2020) viene passata singolarmente al modello, il quale restituisce un vettore di \textit{embedding}, di dimensione 2048. Calcolando la distanza tra i vettori di \textit{embedding} ottenuti dalle due immagini, si ottiene un punteggio che riflette quanto il contenuto locale dell'immagine sia cambiato in quel punto. In particolare, le distanze adottate in questo lavoro di tesi per il confronto tra i vettori di \textit{embedding} sono: la distanza euclidea e la Spectral Angle Mapper (SAM).
+
+        Infine, per determinare se un cambiamento è significativo, viene applicata una soglia automatica (descritta nella Sezione~\ref{sec:otsu}) che consente di trasformare i valori continui delle distanze in etichette binarie: se la distanza tra i vettori supera la soglia, il pixel viene etichettato come \textit{damaged} (1), altrimenti viene considerato \textit{healthy} (0).
+
+    \section{Metriche di distanza}
+
+        Una fase centrale nel processo di scoperta del cambiamento è la valutazione della differenza tra le rappresentazioni vettoriali (\textit{embedding}) ottenute per ciascuna coppia di \textit{patch} corrispondenti. Questa differenza viene quantificata utilizzando una metrica di distanza, che assegna ad ogni pixel un punteggio numerico in grado di riflettere l'intensità del cambiamento avvenuto tra le due immagini. Nel sistema proposto sono supportate due metriche di distanza:
+
+        \begin{itemize}
+            \item Distanza euclidea: misura la distanza standard tra due vettori. Dati due vettori $\vec{e}_1$ e $\vec{e}_2$, ottenuti rispettivamente dalle immagini acquisite nei tempi $t_1$ e $t_2$, la distanza euclidea viene calcolata come segue:
+
+            \begin{equation*}
+            d_\text{eucl}(\vec{e}_1, \vec{e}_2) = \left\| \vec{e}_1 - \vec{e}_2 \right\|_2
+            \end{equation*}
+            
+            dove $\vec{e}_1$ e $\vec{e}_2$ sono i vettori di \textit{embedding} associati alle due immagini da confrontare, e $\|\cdot\|_2$ rappresenta la norma euclidea (o norma $L_2$), definita come:
+            
+            \begin{equation*}
+            \left\| \vec{e}_1 - \vec{e}_2 \right\|_2 = \sqrt{\sum_{i=1}^{n} (e_{1i} - e_{2i})^2}
+            \end{equation*}
+            
+            dove $e_{1i}$ ed $e_{2i}$ sono gli elementi dei vettori $\vec{e}_1$ e $\vec{e}_2$, e  $n$ è la dimensione di ciascun vettore. La distanza euclidea misura la distanza diretta tra due punti in uno spazio n-dimensionale, ed è una misura comune per determinare quanto siano simili o diversi i due vettori.
+
+            \item Spectral Angle Mapper (SAM): misura l'angolo tra due vettori, valutando la variazione di direzione tra le due rappresentazioni. La formula per il calcolo della SAM è la seguente:
+            
+            \begin{equation*}
+            \text{SAM}(\vec{e}_1, \vec{e}_2) = \arccos \left( \frac{\vec{e}_1 \cdot \vec{e}_2}{\|\vec{e}_1\| \cdot \|\vec{e}_2\|} \right)
+            \end{equation*}
+            
+            dove $\vec{e}_1 \cdot \vec{e}_2$ è il prodotto scalare tra i vettori $\vec{e}_1$ e $\vec{e}_2$, e $\|\vec{e}_1\|$ e $\|\vec{e}_2\|$ sono le norme euclidee dei vettori, che vengono calcolate come:
+            
+            \begin{equation*}
+            \|\vec{e}_1\| = \sqrt{\sum_{i=1}^{n} e_{1i}^2}, \quad \|\vec{e}_2\| = \sqrt{\sum_{i=1}^{n} e_{2i}^2}
+            \end{equation*}
+            
+            La Spectral Angle Mapper (SAM) misura la differenza tra le due direzioni nei rispettivi spazi vettoriali. Più grande è l'angolo, maggiore è la differenza tra le due rappresentazioni. La SAM è particolarmente utile quando si desidera misurare la somiglianza tra vettori in spazi ad alta dimensionalità, dove le distanze lineari come la distanza euclidea potrebbero non essere sufficienti.
+        \end{itemize}
+        In entrambi i casi, maggiore è la distanza tra gli \textit{embedding}, maggiore è il grado di cambiamento rilevato tra le due \textit{patch}.
+
+    \section{Soglia di Otsu}
+        \label{sec:otsu}
+
+        Dopo aver calcolato le distanze per ogni pixel, è necessario stabilire una soglia che permetta di definire se un pixel è cambiato o meno. Per farlo è stata utilizzata la soglia di Otsu, un metodo ampiamente utilizzato per suddividere dati continui in due gruppi distinti. La tecnica di Otsu è una delle più comuni per l'analisi di immagini e la segmentazione, poiché non richiede etichette predefinite e trova automaticamente un punto di separazione ottimale \cite{srinivas2019otsu}.
+
+        Il metodo di Otsu trova la soglia ottimale esaminando come sono distribuiti i punteggi di cambiamento, cioè valutando con quale frequenza compaiono i diversi valori all'interno dell'immagine. In pratica, per ogni possibile valore di soglia (che può variare tra il valore minimo e massimo dei punteggi), Otsu calcola la separazione tra due gruppi: uno con i punteggi più bassi (pixel invariati) e l'altro con i punteggi più alti (pixel cambiati).
+
+        Il criterio utilizzato dal metodo di Otsu per determinare la soglia ottimale si basa sulla varianza tra le classi, che misura quanto siano distinti i due gruppi. In particolare, viene massimizzata la varianza tra-classi (\textit{between-class variance}), definita come:
+        \begin{equation*}
+            \sigma_b^2(t) = \omega_0(t)\,\omega_1(t)\,[\mu_0(t) - \mu_1(t)]^2
+        \end{equation*}
+        dove:
+        \begin{itemize}
+            \item $t$ è la soglia considerata;
+            \item $\omega_0(t)$ e $\omega_1(t)$ sono le probabilità (frequenze relative) dei due gruppi separati dalla soglia $t$;
+            \item $\mu_0(t)$ e $\mu_1(t)$ sono le medie dei valori nei due gruppi.
+        \end{itemize}
+        La soglia ottimale $t^*$ è quella che massimizza $\sigma_b^2(t)$, ovvero quella che separa i dati in due classi il più possibile distinte.
+
+        In pratica, la soglia viene scelta in modo che i pixel con un punteggio di cambiamento inferiore a essa siano considerati invariati (\textit{healthy}), mentre i pixel con un punteggio maggiore siano considerati cambiati (\textit{damaged}). Questo processo consente di separare automaticamente i pixel in base alla loro intensità di cambiamento, senza la necessità di un intervento umano per definire un valore di soglia.
+
+    \section{Scoperta del cambiamento}
+
+        Dopo aver calcolato la soglia di separazione utilizzando il metodo di Otsu, è possibile classificare ogni pixel come \textit{healthy} o \textit{damaged} in base al punteggio di cambiamento ottenuto. In particolare, i pixel vengono classificati come segue:
+        \begin{itemize}
+            \item i pixel con un punteggio di cambiamento inferiore o uguale alla soglia vengono considerati invariati e quindi etichettati come \textit{healthy} (0);
+            \item i pixel con un punteggio di cambiamento superiore alla soglia vengono considerati cambiati e quindi etichettati come \textit{damaged} (1).
+        \end{itemize}
+        Questo approccio consente di adattare automaticamente il processo di assegnazione di etichette binarie alla distribuzione dei dati, evitando la necessità di una scelta manuale del valore di soglia. La soglia, infatti, viene determinata in modo ottimale dal metodo di Otsu, che assicura una separazione efficace tra le due classi.
+
+        Inoltre, nel caso in cui vengano utilizzati i dati filtrati con una maschera forestale, il sistema considera solo i pixel che appartengono a zone forestali o che sono etichettati come danneggiati nel \textit{ground truth}. Tutti i pixel che si trovano al di fuori delle zone forestali vengono automaticamente esclusi dall'analisi e considerati implicitamente come \textit{healthy} (etichetta 0). Questo processo riduce il rumore nei dati e concentra l'analisi sulle aree di interesse, migliorando l'affidabilità del modello.
+
+    \section{Generazione e salvataggio dei risultati}
+
+        Dopo aver classificato tutti i pixel come \textit{healthy} o \textit{damaged}, le etichette ottenute vengono riaggregate per ricostruire le immagini complete. Ogni etichetta viene assegnata alla posizione originale del pixel corrispondente, generando così una mappa binaria che rappresenta il cambiamento rilevato tra le due epoche. In questo modo, è possibile visualizzare in modo chiaro quali aree sono state soggette a modifiche nel tempo.
+
+        Per valutare le prestazioni del sistema, su ciascuna immagine vengono calcolate la matrice di confusione e le metriche principali per entrambe le classi: \textit{precision}, \textit{recall} e F1. In questa fase viene utilizzato il \textit{ground truth}, che fornisce l'etichetta corretta per ogni pixel, permettendo di confrontare le predizioni del modello con i dati reali. Inoltre, queste metriche vengono calcolate globalmente per tutte le immagini analizzate, in modo da ottenere una valutazione complessiva delle prestazioni.

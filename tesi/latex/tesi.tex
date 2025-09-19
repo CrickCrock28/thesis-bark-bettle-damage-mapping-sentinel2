@@ -1,0 +1,118 @@
+\documentclass[a4paper,12pt,oneside,chapterprefix=true]{scrreport}
+
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{makecell}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{pgfplotstable}
+\usetikzlibrary{patterns}
+
+\usepackage{subcaption}
+
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+
+\usetikzlibrary{matrix}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{xspace}
+
+\newcommand{\blankpage}{
+  \clearpage
+  \thispagestyle{empty}
+  \mbox{}
+  \clearpage
+}
+
+\def\dept{\textsc{Dipartimento di Informatica}}
+\def\course{\textsc{Corso di Laurea Triennale in Informatica}}
+\def\title{Uso di modelli pre-addestrati per l'analisi di immagini satellitari nel monitoraggio dello stato di salute delle foreste}
+\def\author{Luca Ardito}
+\def\relatoreone{Prof.ssa Annalisa Appice}
+\def\relatoretwo{Dott.ssa Giuseppina Andresini}
+\def\correlatoreone{Dott. Vito Recchia}
+\def\subject{\textsc{Metodi Avanzati di Programmazione}}
+\def\annoacc{2024 - 2025}
+\def\beforecandidate{\textsc{Laureando:}}
+\def\beforetitle{\textsc{Tesi di Laurea} \\ \textsc{in} \\}
+\def\beforeprof{\textsc{Relatori:}}
+\def\beforecorrelatore{\textsc{Correlatore:}}
+\def\beforeannoacc{\textsc{Anno Accademico}}
+
+\begin{document}
+
+    \begin{titlepage}
+        \begin{tikzpicture}[remember picture,overlay]
+            \centering
+            \node[yshift=-6cm] (logo) at (current page.north) {\includegraphics[width=0.75\linewidth]{images/uniba.jpg}};
+            \node[align=center, below=of logo, yshift=0.3cm] (dipartimento) {\normalsize \dept};
+            \node[align=center, below=of dipartimento, yshift=0.5cm] (course) {\normalsize \course};
+            \node[below=of course, yshift=0.8cm] (line) {\par\noindent\rule{0.9\textwidth}{0.4pt}};
+            \node[align=center, below=of line, yshift=0.6cm] (lia) {\normalsize \beforetitle \subject};
+
+            \node[text width=40em, align=center, yshift=-0.5cm,below=of lia](title){\bfseries \parbox{12cm}{\fontsize{21pt}{20pt}\selectfont \centering \title\par}};
+
+            \node[text width=35em, align=left, yshift=-1cm,below=of title](relatoretit){\normalsize \textbf{\beforeprof} };
+            \node[text width=35em, align=left, yshift=1cm,below=of relatoretit](relatore){\large \relatoreone \\ \relatoretwo};
+
+            \node[text width=35em, align=left, yshift=0.5cm,below=of relatore](correlatoretit){\normalsize \textbf{\beforecorrelatore}};
+            \node[text width=35em, align=left, yshift=1cm,below=of correlatoretit](correlatore){\large \correlatoreone};
+        
+            \node[text width=35em, align=right, yshift=-3.45cm,below=of title](candidatetit){\normalsize \textbf{\beforecandidate}};
+            \node[text width=35em, align=right, yshift=1cm,below=of candidatetit](candidate){\large \author};
+
+            \node[text width=35em,align=center, yshift=1.1cm, below=of candidate](line2){\par\noindent\rule{\textwidth}{0.4pt}};
+
+            \node[text width=50em, align=center, yshift=0.5cm,below=of line2](year){\large \beforeannoacc\xspace \annoacc};
+        \end{tikzpicture}
+    \end{titlepage}
+
+    % \blankpage
+    
+    \clearpage
+    \begingroup
+    \setstretch{1.2}
+    \tableofcontents
+    \thispagestyle{empty}
+    \endgroup
+    \clearpage
+
+    \clearpage
+    \pagenumbering{arabic}
+    \setcounter{page}{1}
+    \input{chapters/introduzione.tex}
+
+    \clearpage
+    \input{chapters/stato_dell_arte.tex}
+
+    \clearpage
+    \input{chapters/approccio_classificazione.tex}
+
+    \clearpage
+    \input{chapters/approccio_scoperta_cambiamento.tex}
+
+    \clearpage
+    \input{chapters/sperimentazione.tex}
+
+    \clearpage
+    \input{chapters/conclusioni.tex}
+
+    \bibliographystyle{IEEEtran}
+    \bibliography{bibliografia}
+
+\end{document}

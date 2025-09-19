@@ -1,0 +1,104 @@
+\chapter{Approccio proposto per la segmentazione semantica}
+    \label{chap:approccio_segmentazione_semantica}
+
+    \section{Descrizione generale}
+        \label{sec:descrizione_generale_segmentazione}
+
+        In questo capitolo viene descritto l'approccio proposto per la segmentazione delle immagini Sentinel-2, con l'obiettivo di distinguere le aree \textit{healthy} (sane) da quelle \textit{damaged} (danneggiate). Il sistema è stato progettato per lavorare a livello di singolo pixel, classificando ogni \textit{patch} estratta dall'immagine satellitare in una delle due classi: 0 (\textit{healthy}) oppure 1 (\textit{damaged}).
+
+        A ciascuna immagine multispettrale Sentinel-2 è associata una maschera binaria di dimensioni identiche, che rappresenta la mappa di \textit{ground truth}. In queste maschere, ogni pixel ha valore 0 se corrisponde a un'area sana (\textit{healthy}) e valore 1 se corrisponde a un'area danneggiata (\textit{damaged}). Poiché le maschere sono allineate spazialmente alle immagini multispettrali, è possibile associare a ciascun pixel dell'immagine il valore corretto da usare come etichetta nel \textit{dataset}.
+
+        Per fare in modo che il sistema lavori a livello di singolo pixel, ognuno viene rappresentato tramite una \textit{patch}, ovvero un'immagine che rappresenta il pixel e i suoi pixel vicini. A partire dal \textit{dataset} $\mathcal{D}$, composto da immagini multispettrali Sentinel-2 con 13 bande e dalle relative maschere binarie di \textit{ground truth}, viene costruito il \textit{dataset} $\mathcal{D}'$. In fase di \textit{preprocessing}, vengono selezionate solo 10 bande, escludendo B01, B09 e B10. Ciascun pixel dell'immagine è quindi rappresentato da un vettore di 10 valori, uno per ogni banda selezionata. Per costruire $\mathcal{D}'$, ogni pixel viene trasformato in un'immagine che rappresenta il pixel e i suoi vicini: si estrae una \textit{patch} tridimensionale centrata attorno ad esso, di dimensione \mbox{$C \times (2r + 1) \times (2r + 1)$}, dove $r$ è il raggio scelto e $C$ è il numero di canali selezionati. Indichiamo ciascuna \textit{patch} con $\mathbf{x}_{i} \in \mathbb{R}^{C \times (2r+1) \times (2r+1)}$.
+
+        Nel caso dei pixel ai bordi, in cui la \textit{patch} si estenderebbe oltre i limiti dell'immagine, i valori mancanti vengono gestiti assegnando a queste posizioni il valore medio dei pixel validi all'interno della \textit{patch}. Questo tipo di rappresentazione consente di catturare il contesto spaziale intorno al pixel target. Ogni \textit{patch} $\mathbf{x}_{i}$ viene infine associata all'etichetta binaria $y_i \in \{0, 1\}$ del pixel centrale, ottenuta dalla mappa del \textit{ground truth}. L'intero \textit{dataset} così costruito viene indicato con $\mathcal{D}' = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$, dove $N$ è il numero totale di esempi, ciascuno costituito da una \textit{patch} e dalla relativa etichetta. La Figura~\ref{fig:patch_extraction} mostra graficamente il processo di estrazione delle \textit{patch} e associazione delle etichette.
+
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.95\textwidth]{images/patch_extraction.png}
+            \caption{Esempio del processo di estrazione delle patch con raggio $r=2$ e associazione delle etichette.}
+            \label{fig:patch_extraction}
+        \end{figure}
+
+        Questo approccio riconduce il problema della segmentazione semantica ad un task di classificazione binaria dei singoli pixel. In altre parole, anziché predire una mappa completa in un solo passaggio, il modello classifica singolarmente ciascun pixel, sfruttando le informazioni contenute nei suoi vicini che vengono inclusi nella \textit{patch}. Grazie alla fase di \textit{preprocessing} appena descritta, ogni pixel dell'immagine viene convertito in un esempio indipendente, rappresentato da una \textit{patch} centrata sul pixel stesso. In questo modo è possibile applicare un classificatore standard, che opera su singole \textit{patch}, per predire l'etichetta del pixel centrale. Aggregando tutte le predizioni ottenute per ciascun pixel, si ottiene infine una mappa binaria che costituisce il risultato della segmentazione.
+
+        Una volta costruito il \textit{dataset}, le \textit{patch} vengono fornite in input ad una rete neurale convoluzionale pre-addestrata, basata su un'architettura ResNet, per distinguere tra le due classi di interesse. Il modello restituisce, per ogni \textit{patch}, la probabilità che il pixel centrale sia danneggiato o meno.
+
+        Dopo il processo di classificazione, le predizioni vengono ricostruite in immagini binarie in cui ogni pixel rappresenta la classe predetta. In particolare, per ogni immagine di input, si combinano tutte le predizioni prodotte dal modello, una per ciascun pixel, per generare una nuova immagine, detta mappa segmentata. Questa mappa è un'immagine binaria con un solo canale, in cui ogni pixel assume valore 0 oppure 1 a seconda della classe stimata: 0 per \textit{healthy}, 1 per \textit{damaged}. Si ottiene così una segmentazione semantica completa dell'immagine, costruita pixel per pixel a partire dalle decisioni  prese su ciascuna \textit{patch}.
+
+        L'approccio consente inoltre di utilizzare, se desiderato, un filtro basato su maschere forestali. Queste maschere sono immagini binarie che indicano, per ciascun pixel, se l'area corrispondente è ricoperta da vegetazione (valore 1) oppure no (valore 0). Sono fornite insieme alle immagini multispettrali e sono allineate spazialmente rispetto ad esse. In questo caso, solo i pixel appartenenti ad aree forestali o etichettati come danneggiati nel \textit{ground truth} vengono inclusi nel \textit{dataset}, permettendo di focalizzare l'addestramento solo sulle aree rilevanti. L'applicazione di questo filtro ha senso nel contesto ambientale, poiché consente di escludere automaticamente regioni non pertinenti come le aree urbane, riducendo il rumore nel \textit{training} e concentrando il modello sulle zone in cui possono verificarsi danni alla vegetazione.
+
+    \section{Modello di classificazione}
+        \label{sec:modello_di_classificazione}
+
+        Per il compito di classificazione binaria è stato utilizzato il modello pre-addestrato su BigEarthNet v2.0 (reBEN), corrispondente al \textit{checkpoint} \texttt{resnet50-s2-v0.2.0}, pubblicato su Hugging Face \cite{clasen2025refinedbigearthnet, hackel2024configilm}. Nel contesto del \textit{deep learning}, un \textit{checkpoint} rappresenta uno stato salvato di un modello, che include l'architettura e i pesi appresi durante l'addestramento. Utilizzando questo \textit{checkpoint}, è possibile caricare direttamente un modello già addestrato, riducendo i tempi di \textit{training} e sfruttando conoscenze già acquisite su dati simili. Questo modello è stato progettato per la classificazione \textit{multilabel} di immagini satellitari in 19 classi, che rappresentano diverse tipologie di uso e copertura del suolo. Queste classi includono, tra le altre, aree forestali, agricole, urbane ecc... \cite{bigearthnetclassdoc}. Nel nostro caso, il modello è stato adattato per un compito di classificazione binaria, riducendo il problema all'identificazione di due sole classi: \textit{healthy} (0) e \textit{damaged} (1).
+
+        Quindi è stato adottato un approccio di \textit{fine-tuning}. In particolare, l'intera rete ResNet-50 è stata inizializzata con i pesi pre-addestrati, e solo il \textit{layer} finale è stato sostituito per adattare l'output al nostro compito di classificazione binaria. Durante l'addestramento, tutti i pesi della rete sono stati aggiornati, così da riadattare gradualmente il modello ai dati del nostro \textit{dataset}, mantenendo al tempo stesso le conoscenze apprese in fase di pretraining.
+
+        La modifica principale riguarda il livello di classificazione della rete, cioè l'ultimo strato completamente connesso. Questo strato è stato rimosso e sostituito con un nuovo \textit{layer} lineare che produce due valori in uscita (uno per la classe \textit{healthy} e uno per la classe \textit{damaged}). Le probabilità possono essere ottenute successivamente con la funzione \textit{softmax} che trasforma i due valori di uscita (\textit{logit}) $z_1$ e $z_2$ in probabilità normalizzate, assegnando ad ogni classe una probabilità compresa tra 0 e 1, tale che la loro somma sia uguale a 1. I \textit{logit} rappresentano i valori grezzi prodotti dall'ultimo \textit{layer} del modello prima della normalizzazione, e indicano quanto il modello tende ad assegnare una certa classe, ma non sono ancora interpretabili come probabilità. Le probabilità finali rappresentano quanto il modello "crede" che la \textit{patch} appartenga alla classe \textit{healthy} o \textit{damaged}, rispettivamente. La funzione \textit{softmax} è definita come:
+        \begin{equation*}
+            \text{softmax}(z_i) = \frac{e^{z_i}}{e^{z_1} + e^{z_2}} \quad \text{per } i = 1,2
+        \end{equation*}
+        dove:
+        \begin{itemize}
+            \item $z_1$ e $z_2$ sono le probabilità che l'esempio appartenga rispettivamente alla classe \textit{healthy} e alla classe \textit{damaged};
+            \item $e$ è la costante matematica nota come numero di Nepero, approssimativamente pari a 2,718;
+            \item $i$ è un indice che può assumere valore 1 oppure 2, e indica a quale delle due classi si riferisce il calcolo della probabilità.
+        \end{itemize}
+
+        Il modello utilizzato per la classificazione è una Convolutional Neural Network (CNN), una rete neurale progettata per elaborare dati con struttura spaziale, come le immagini. Le CNN usano strati convoluzionali che applicano dei filtri per analizzare piccoli gruppi di pixel e riconoscere caratteristiche utili, come bordi, texture o variazioni locali. Il modello specifico adottato è una ResNet-50, una CNN profonda formata da 50 strati.
+
+        La rete prende in input immagini con 10 canali, escludendo le bande B01, B09 e B10, come descritto nella sezione precedente. La struttura della rete prevede:
+
+        \begin{itemize}
+            \item Uno strato convoluzionale iniziale con 64 filtri di dimensione $7\times7$, che elabora le \textit{patch} in input per rilevare le prime caratteristiche locali, come bordi e strutture semplici.
+            \item Una \textit{batch normalization}, applicata dopo la convoluzione, che normalizza le attivazioni e contribuisce a rendere l'addestramento più stabile.
+            \item Un'operazione di \textit{max pooling}, che riduce le dimensioni spaziali dell'output selezionando, all'interno di piccole regioni, il valore massimo, e permette di conservare le informazioni più significative.
+            \item Quattro blocchi principali, ciascuno composto da più blocchi di tipo \textit{bottleneck}. Le dimensioni dei tensori in uscita da ciascun blocco sono rispettivamente: 256, 512, 1024 e 2048.
+            \item Un'operazione di \textit{global average pooling} che comprime la dimensione spaziale dell'output finale (di 2048 canali) in un singolo vettore per immagine.
+            \item Un layer lineare finale che, nel nostro caso, è stato modificato per produrre due valori in uscita, corrispondenti alle classi binarie: \textit{healthy} (0) e \textit{damaged} (1).
+        \end{itemize}
+        La Figura~\ref{fig:architettura_cnn} mostra graficamente l'architettura della rete ResNet-50 utilizzata per la classificazione binaria.
+        
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.95\textwidth]{images/architettura_cnn.png}
+            \caption{Architettura della rete ResNet-50 utilizzata per la classificazione binaria.}
+            \label{fig:architettura_cnn}
+        \end{figure}
+
+    \section{Addestramento, validazione e test}
+
+        Il modello è stato addestrato utilizzando i dati preprocessati descritti nella sezione precedente. In particolare, è stato utilizzato il \textit{dataset} $\mathcal{D}' = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$, costruito a partire dalle immagini multispettrali Sentinel-2 e dalle relative etichette binarie. Ogni esempio $\mathbf{x}_i$ è una \textit{patch} centrata su un singolo pixel, mentre $y_i$ rappresenta la classe del pixel centrale (0 = \textit{healthy}, 1 = \textit{damaged}). Attraverso questa trasformazione, il problema della segmentazione semantica è stato riformulato come un \textit{task} di classificazione binaria a livello di pixel, in cui ogni \textit{patch} è trattata come un esempio indipendente.
+
+        Il \textit{dataset} completo è stato suddiviso in due sottoinsiemi distinti: uno destinato all'addestramento e alla validazione, e uno riservato alla fase di test. Il primo sottoinsieme è stato successivamente suddiviso in due parti: l'80\% delle per l'addestramento del modello, e il restante 20\% per la fase di validazione. Il test finale è stato effettuato su un \textit{set} indipendente di immagini, non utilizzato durante l'addestramento e la validazione.
+
+        Durante l'addestramento, il modello impara a distinguere tra le \textit{patch} appartenenti alle due classi minimizzando una funzione di perdita. In generale, la funzione di perdita (o \textit{loss function}) misura la differenza tra le predizioni del modello e le etichette reali, e viene utilizzata dall'algoritmo di ottimizzazione per aggiornare i pesi della rete. L'obiettivo dell'addestramento è quello di minimizzare il valore medio della \textit{loss} su tutti gli esempi del \textit{dataset}.
+
+        In particolare, è stata utilizzata la \textit{CrossEntropyLoss} ponderata, che consente di assegnare un peso maggiore alla classe minoritaria. Nel contesto della classificazione binaria, la \textit{binary cross-entropy} è definita come:
+        \begin{equation*}
+            \mathcal{L}(y, \hat{y}) = - \left[ w_1 \cdot y \cdot \log(\hat{y}) + w_0 \cdot (1 - y) \cdot \log(1 - \hat{y}) \right]
+        \end{equation*}
+        dove $y \in \{0, 1\}$ è l'etichetta reale, $\hat{y} \in [0, 1]$ è la probabilità predetta dal modello per la classe 1 (danneggiata), e $w_0$, $w_1$ sono i pesi associati rispettivamente alle classi 0 e 1. Questa formulazione penalizza maggiormente gli errori sulla classe minoritaria, attenuando gli effetti dello sbilanciamento presente nei dati. Questo perché, nei dati reali, le aree sane sono generalmente più estese di quelle danneggiate, causando uno sbilanciamento.
+
+        L'ottimizzazione dei pesi del modello avviene utilizzando l'ottimizzatore \textit{Adam}, in combinazione con lo \textit{scheduler} \textit{CosineAnnealingLR} per adattare dinamicamente il \textit{learning rate} durante le epoche. L'ottimizzatore è l'algoritmo che serve ad aggiornare i pesi della rete in modo da ridurre l'errore (cioè la funzione di perdita). In questo lavoro è stato usato \textit{Adam}, che regola automaticamente la velocità con cui i pesi vengono aggiornati, tenendo conto sia del valore del gradiente che della sua variazione nel tempo.
+
+        Per controllare meglio la fase di apprendimento, è stato utilizzato lo \textit{scheduler} \textit{CosineAnnealingLR}, che serve a modificare il \textit{learning rate} nel corso delle epoche. Il \textit{learning rate} parte alto e si riduce gradualmente seguendo l'andamento di una curva a forma di coseno, aiutando il modello a stabilizzarsi meglio verso la fine dell'addestramento. Per ogni epoca vengono eseguiti:
+        \begin{enumerate}
+            \item un ciclo di addestramento sul \textit{training set};
+            \item una fase di validazione sul \textit{validation set};
+            \item un test sul \textit{test set}, per monitorare l'andamento generale del modello anche su dati non visti.
+        \end{enumerate}
+        Durante ogni fase vengono calcolate la matrice di confusione e le metriche principali per entrambe le classi: \textit{loss}, \textit{precision}, \textit{recall} e F1. In particolare, viene monitorato il valore di F1 relativo alla classe \textit{damaged} (classe 1) calcolato sul \textit{validation set}. Se questo valore migliora rispetto alle epoche precedenti, il modello viene salvato come "migliore" fino a quel momento. Al contrario, se il valore di F1 sulla validazione non migliora per un numero consecutivo di epoche, detto \textit{patience}, il processo di addestramento viene interrotto. Questo meccanismo, detto \textit{early stopping}, serve ad evitare l'\textit{overfitting}, bloccando l'addestramento quando il modello smette di migliorare sui dati di validazione.
+
+    \section{Generazione e salvataggio dei risultati}
+        \label{sec:generazione_risultati}
+
+        Al termine dell'addestramento, viene selezionato il modello che ha ottenuto il miglior valore di F1 sulla classe \textit{damaged} (classe 1) sul \textit{dataset} di validazione. Questo modello viene poi utilizzato per la fase di test.
+
+        Dato un nuovo insieme di immagini, viene applicata la stessa procedura di \textit{preprocessing} utilizzata in fase di \textit{training}, estraendo per ciascun pixel un intorno spaziale centrato su di esso. Il modello analizza queste porzioni locali e assegna a ciascun pixel una classe predetta: \textit{healthy} (0) oppure \textit{damaged} (1). Per ogni pixel dell'immagine, viene estratto un intorno locale che viene usato come input per il modello addestrato. Il modello assegna una classe predetta al pixel centrale (0 = \textit{healthy}, 1 = \textit{damaged}). Insieme alla predizione, viene conservata anche la posizione originale del pixel all'interno dell'immagine, così da poter ricostruire la mappa segmentata alla fine.
+
+        Le predizioni ottenute per ogni pixel vengono successivamente riaggregate per ricostruire l'intera immagine segmentata. Ogni etichetta stimata viene assegnata alla sua posizione originale all'interno dell'immagine, creando una mappa binaria bidimensionale in cui ciascun pixel assume valore 0 oppure 1, a seconda della classe predetta.
+
+        Questo processo di ricostruzione consente di generare una nuova immagine segmentata, che rappresenta visivamente le zone classificate come \textit{healthy} o \textit{damaged}, restituendo una segmentazione semantica dell'intera area osservata.
+
+        Per valutare le prestazioni del modello, su ciascuna immagine segmentata vengono calcolate la matrice di confusione e le metriche principali per entrambe le classi: \textit{precision}, \textit{recall} e F1.

@@ -1,0 +1,682 @@
+\chapter{Sperimentazione}
+    \label{chap:sperimentazione}
+
+    \section{Dataset}
+
+        Il \textit{dataset} utilizzato in questo lavoro è composto da immagini satellitari acquisite da Sentinel-2, relative a diverse aree del territorio della Repubblica Ceca. Le immagini sono relative a due istanti temporali diversi: il 2019, in cui la vegetazione risulta sana, e il 2020, in cui sono presenti danni causati da infestazioni di bostrico. Le immagini presentano dimensioni variabili in altezza e larghezza e sono composte da 13 bande spettrali. Maggiori dettagli sulle caratteristiche delle singole bande sono riportati nella Sezione~\ref{sec:il_telerilevamento_con_sentinel_2}.
+        
+        La Figura~\ref{fig:mappe_scene_ceche} mostra la localizzazione dei centroidi delle scene selezionate. I cerchi rossi indicano le aree utilizzate per l'addestramento del modello, mentre i cerchi blu rappresentano le aree di test.
+
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.9\textwidth]{images/scene_locations_czech.png}
+            \caption{Localizzazione delle scene selezionate in Repubblica Ceca. I cerchi rossi indicano le scene appartenenti al \textit{set} di addestramento, mentre i cerchi blu rappresentano le scene del \textit{test set} \cite{andresini2025dearing}.}
+            \label{fig:mappe_scene_ceche}
+        \end{figure}
+
+        Per ciascuna area geografica sono disponibili due immagini satellitari, acquisite rispettivamente nel 2019 e nel 2020, e due immagini binarie: una mappa delle etichette e una maschera forestale. Queste quattro immagini condividono la stessa risoluzione e coprono la stessa porzione di territorio, consentendo un'associazione tra i pixel corrispondenti nelle diverse immagini. Le due mappe forniscono le seguenti informazioni:
+        \begin{itemize}
+            \item la mappa delle etichette assegna a ciascun pixel un valore binario: 0 se l'area è considerata sana, 1 se risulta danneggiata;
+            \item la maschera forestale indica, per ciascun pixel, se l'area corrispondente è ricoperta da vegetazione oppure no.
+        \end{itemize}
+        Queste quattro componenti – immagine del 2019, immagine del 2020, mappa delle etichette e maschera forestale – costituiscono la base da cui sono stati generati gli esempi utilizzati per gli esperimenti.
+
+        La Figura~\ref{fig:esempio_componenti_dataset} mostra un esempio delle quattro componenti fondamentali del \textit{dataset}, tutte riferite alla stessa area geografica. Le immagini (\subref{fig:264954_img_2019}) e (\subref{fig:264954_img_2020}) mostrano la scena rispettivamente nel 2019 e nel 2020, l'immagine (\subref{fig:264954_mask_forestale}) rappresenta la maschera forestale e l'immagine (\subref{fig:264954_ground_truth}) mostra la mappa delle etichette (\textit{ground truth}).
+
+        \begin{figure}
+            \centering
+            \setlength{\fboxsep}{0pt}
+            \begin{subfigure}[b]{0.24\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_2019.png}}
+                \caption{Immagine 2019}
+                \label{fig:264954_img_2019}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.24\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_2020.png}}
+                \caption{Immagine 2020}
+                \label{fig:264954_img_2020}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.24\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_forest_mask.png}}
+                \caption{Maschera forestale}
+                \label{fig:264954_mask_forestale}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.24\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_ground_truth.png}}
+                \caption{Ground truth}
+                \label{fig:264954_ground_truth}
+            \end{subfigure}
+            \caption{Esempio di area analizzata: confronto tra immagine 2019 e 2020, con relativa maschera forestale (\subref{fig:264954_mask_forestale}) e mappa di \textit{ground truth} (\subref{fig:264954_ground_truth}). Nella maschera forestale, i pixel bianchi indicano aree coperte da vegetazione, quelli neri aree non forestali. Nella mappa di \textit{ground truth}, i pixel bianchi indicano aree danneggiate, quelli neri aree sane.}
+            \label{fig:esempio_componenti_dataset}
+        \end{figure}
+
+    \section{Preprocessing}
+
+        A partire dalle immagini satellitari descritte nella sezione precedente, è stata effettuata una fase di \textit{preprocessing} per costruire i \textit{dataset} utilizzati per i compiti di segmentazione semantica e scoperta del cambiamento. Tra le 13 bande spettrali fornite da Sentinel-2, sono state escluse le bande B01, B09 e B10, in quanto non previste dalla configurazione del modello adottato. Le restanti 10 bande sono state selezionate e riordinate per garantire coerenza tra i dati in input e la struttura del modello. L'ordine delle bande utilizzate è il seguente: B02, B03, B04, B08, B05, B06, B07, B11, B12, B8A.
+
+        Il \textit{preprocessing} è stato eseguito per generare due versioni del \textit{dataset} per ciascun anno (2019 e 2020):
+        \begin{itemize}
+            \item una versione non filtrata, in cui vengono considerati tutti i pixel delle immagini;
+            \item una versione filtrata, in cui vengono considerati solo i pixel a cui corrisponde il valore 1 nella maschera forestale o nella mappa delle etichette, ovvero i pixel appartenenti ad aree forestali o etichettati come danneggiati nel \textit{ground truth}.
+        \end{itemize}
+        In entrambi i casi, per ogni pixel selezionato è stata estratta una \textit{patch} quadrata centrata su di esso. Prima dell'estrazione, i valori spettrali delle immagini sono stati normalizzati dividendo per 10.000. Inoltre, nei casi in cui la finestra di estrazione si estendeva oltre i bordi dell'immagine, i pixel mancanti sono stati riempiti calcolando, per ciascun canale, il valore medio dei pixel validi presenti nella finestra. Il valore ottenuto per ogni canale è stato inserito esclusivamente nelle posizioni mancanti del canale stesso.
+
+        Nel \textit{preprocessing} sono state considerate separatamente le immagini relative al 2019 e al 2020. Le immagini di ciascun anno sono state trasformate in \textit{patch} centrate sui singoli pixel, con e senza applicazione del filtro forestale.
+
+        Utilizzando $r=2$ come raggio, con i dati non filtrati, dalle immagini di ogni anno sono state prodotte un totale di 1.212.961 \textit{patch}: 1.014.708 per l'addestramento e 198.253 per il test. Applicando il filtro basato sulla maschera forestale, il numero complessivo di \textit{patch} per anno si è ridotto a 668.668: in 561.795 per l'addestramento e 106.873 per il test.
+
+        Per la segmentazione semantica è stato utilizzato l'intero \textit{dataset} del 2020, suddiviso in addestramento, validazione e test. In particolare, la suddivisione è stata effettuata dedicando l'80\% delle \textit{patch} al set di addestramento e il 20\% a quello di validazione. Per la scoperta del cambiamento, invece, sono state utilizzate solo le porzioni di test delle immagini del 2019 e del 2020, al fine di confrontare direttamente le due epoche.
+
+    \section{Metriche di valutazione}
+
+        Per valutare le prestazioni dei modelli nel compito di segmentazione semantica e di scoperta del cambiamento, sono state utilizzate tre metriche fondamentali: \textit{precision}, \textit{recall} e \textit{F1-score}. Tutte queste metriche derivano dalla matrice di confusione, che mette a confronto le etichette predette dal modello con quelle reali.
+
+        La matrice di confusione è una tabella 2×2 che riporta il numero di pixel classificati correttamente o erroneamente nelle due classi: \textit{healthy} (0) e \textit{damaged} (1). I quattro valori principali che la compongono sono:
+        \begin{itemize}
+            \item TP (True Positive): pixel \textit{damaged} classificati correttamente;
+            \item TN (True Negative): pixel \textit{healthy} classificati correttamente;
+            \item FP (False Positive): pixel \textit{healthy} erroneamente classificati come \textit{damaged};
+            \item FN (False Negative): pixel \textit{damaged} erroneamente classificati come \textit{healthy}.
+        \end{itemize}
+
+        A partire da questi valori, sono state calcolate le seguenti metriche:
+
+        \begin{itemize}
+            \item \textit{Precision}: misura la precisione delle predizioni positive, ovvero quanti tra i pixel classificati come \textit{damaged} lo sono davvero. \'E definita come:
+            \begin{equation*}
+                Precision = \frac{TP}{TP + FP}
+            \end{equation*}
+
+            \item \textit{Recall}: misura la capacità del modello di individuare correttamente tutti i pixel danneggiati. \'E definita come:
+            \begin{equation*}
+                Recall = \frac{TP}{TP + FN}
+            \end{equation*}
+
+            \item \textit{F1-score}: rappresenta la media armonica tra \textit{precision} e \textit{recall}, ed è utile per valutare il modello quando le classi sono sbilanciate. \'E definita come:
+            \begin{equation*}
+                F1 = 2 \cdot \frac{Precision \cdot Recall}{Precision + Recall}
+            \end{equation*}
+        \end{itemize}
+        Tutte le metriche sono state calcolate separatamente per ciascuna classe (\textit{healthy} e \textit{damaged}), con un'attenzione particolare ai risultati sulla classe \textit{damaged}, che rappresenta il principale oggetto di studio.
+
+    \section{Configurazioni e varianti testate}
+
+        Per il compito di segmentazione semantica è stato adottato il modello pre-addestrato su BigHeartNet v2.0, corrispondente al \textit{checkpoint} \texttt{resnet50-s2-v0.2.0}. La struttura del modello è illustrata nella Sezione~\ref{sec:modello_di_classificazione}.
+
+        L'addestramento è stato condotto utilizzando esclusivamente il \textit{dataset} del 2020, suddiviso in sottoinsiemi per l'addestramento, la validazione e il test. I parametri di addestramento sono rimasti costanti in tutti gli esperimenti, fatta eccezione per due variabili esplorate:
+        \begin{itemize}
+            \item dimensione del \textit{batch}: sono stati testati i valori 128 e 256;
+            \item pesi della funzione di perdita: la \textit{CrossEntropyLoss} è stata testata con diverse combinazioni di pesi tra le classi \textit{healthy} e \textit{damaged}, variando i valori da configurazioni sbilanciate $\left([0.1, 0.9], [0.2, 0.8], [0.3, 0.7], [0.4, 0.6]\right)$ fino a quella bilanciata $[0.5, 0.5]$.
+        \end{itemize}
+        I parametri costanti in tutte le configurazioni sono:
+        \begin{itemize}
+            \item numero di epoche: 50
+            \item ottimizzatore: \textit{Adam}, con \textit{learning rate} $= 0.001$ e \textit{weight decay} $= 0.0001$
+            \item \textit{scheduler}: \textit{CosineAnnealingLR}, con fattore $T_{\text{max}} = 1$
+            \item \textit{early stopping}: attivo con pazienza pari a 15 epoche, monitorando il valore di F1 della classe \textit{damaged} sul \textit{validation set}
+        \end{itemize}
+        Ogni configurazione è stata testata sia sul \textit{dataset} completo, sia su quello filtrato tramite maschera forestale, in modo da valutare l'impatto della selezione delle \textit{patch} sull'efficacia della segmentazione.
+
+        Al fine di confrontare in modo sistematico le diverse impostazioni sperimentate per la segmentazione semantica, la Tabella~\ref{tab:configurazioni_segmentazione} riassume tutte le configurazioni testate. Ogni configurazione è identificata da un ID che verrà utilizzato nelle sezioni successive per riferirsi sinteticamente ai risultati ottenuti.
+
+        \begin{table}
+            \centering
+            \caption{Configurazioni testate per la segmentazione semantica}
+            \label{tab:configurazioni_segmentazione}
+            \begin{tabular}{lcccc}
+                \toprule
+                \textbf{ID} & \makecell{\textbf{Maschera} \\ \textbf{forestale}} & \makecell{\textbf{Batch} \\\textbf{size}} & \makecell{\textbf{Peso classe} \\ \textbf{healthy}} & \makecell{\textbf{Peso classe} \\ \textbf{damaged}} \\
+                \midrule
+                S1 & No & 128 & 0.5 & 0.5 \\
+                S2 & No & 256 & 0.5 & 0.5 \\
+                S3 & Sì & 128 & 0.1 & 0.9 \\
+                S4 & Sì & 128 & 0.2 & 0.8 \\
+                S5 & Sì & 128 & 0.3 & 0.7 \\
+                S6 & Sì & 128 & 0.4 & 0.6 \\
+                S7 & Sì & 128 & 0.5 & 0.5 \\
+                S8 & Sì & 256 & 0.1 & 0.9 \\
+                S9 & Sì & 256 & 0.2 & 0.8 \\
+                S10 & Sì & 256 & 0.3 & 0.7 \\
+                S11 & Sì & 256 & 0.4 & 0.6 \\
+                S12 & Sì & 256 & 0.5 & 0.5 \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+
+        Per quanto riguarda il compito di scoperta del cambiamento, è stato utilizzato lo stesso modello pre-addestrato, privato del layer finale di classificazione, come estrattore di \textit{embedding}. Le \textit{patch} estratte dalle immagini del 2019 e del 2020 (limitate ai rispettivi test set) sono state convertite in vettori di \textit{embedding} mediante il modello, e confrontate tra loro in corrispondenza di ogni coppia di pixel con la stessa posizione spaziale.
+
+        In particolare sono state testate due metriche di distanza: la distanza euclidea e la SAM (Spectral Angle Mapper). Successivamente i punteggi di distanza sono stati trasformati in etichette binarie applicando la soglia di Otsu. Anche in questo caso sono state considerate entrambe le versioni del \textit{dataset} (con e senza filtro forestale).
+
+        Per la scoperta del cambiamento, sono state testate tutte le combinazioni tra metrica di distanza (euclidea e SAM) e tipo di \textit{dataset} (con o senza maschera forestale). La Tabella~\ref{tab:configurazioni_cambiamento} riassume le quattro configurazioni testate.
+
+        \begin{table}
+            \centering
+            \caption{Configurazioni testate per la scoperta del cambiamento}
+            \label{tab:configurazioni_cambiamento}
+            \begin{tabular}{lcc}
+                \toprule
+                \textbf{ID} & \makecell{\textbf{Maschera} \\ \textbf{forestale}} & \makecell{\textbf{Metrica} \\ \textbf{di distanza}} \\
+                \midrule
+                C1 & No  & Euclidea \\
+                C2 & No  & SAM \\
+                C3 & Sì  & Euclidea \\
+                C4 & Sì  & SAM \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+
+    \section{Valutazione dei risultati di segmentazione semantica}
+
+        Come illustrato nella Tabella~\ref{tab:configurazioni_segmentazione}, sono state testate diverse configurazioni per il compito di segmentazione semantica, variando la dimensione del \textit{batch} e i pesi assegnati alle classi nella funzione di perdita \textit{CrossEntropyLoss}.
+
+        In particolare, sono state esplorate diverse combinazioni di pesi sbilanciati a favore della classe \textit{damaged}, con l'obiettivo di compensare lo sbilanciamento tra classi presente nei dati. Per ogni configurazione è stato specificato un peso per ciascuna classe nella funzione di perdita: il primo valore rappresenta il peso assegnato alla classe \textit{healthy}, il secondo quello per la classe \textit{damaged}. Le combinazioni testate sono state: [0.1, 0.9], [0.2, 0.8], [0.3, 0.7], [0.4, 0.6] e [0.5, 0.5] (configurazione bilanciata).
+
+        Le configurazioni con pesi non bilanciati (S3–S6 e S8–S11) hanno prodotto valori di F1 sulla classe \textit{damaged} generalmente comparabili a quelli ottenuti con le configurazioni bilanciate. La Figura~\ref{fig:f1_configurazioni} mostra le configurazioni S3–S12, ovvero tutte le combinazioni di pesi testate con l'applicazione della maschera forestale. \'E possibile osservare che le prestazioni in termini di \textit{F1-score} sulla classe \textit{damaged} sono molto simili tra le diverse impostazioni, confermando che l'uso di pesi bilanciati non penalizza le prestazioni. Per questo motivo, si è deciso di proseguire con le configurazioni bilanciate S1, S2, S7 e S12, tutte con pesi bilanciati [0.5, 0.5].
+
+        \begin{figure}
+            \centering
+            \begin{tikzpicture}
+                \begin{axis}[
+                    ybar,
+                    bar width=12pt,
+                    ylabel={F1 classe \textit{damaged}},
+                    symbolic x coords={S3,S4,S5,S6,S7,S8,S9,S10,S11,S12},
+                    xtick=data,
+                    ymin=0.85, ymax=0.95,
+                    enlarge x limits=0.05,
+                    nodes near coords,
+                    nodes near coords align={vertical},
+                    width=0.95\textwidth,
+                    height=0.5\textwidth,
+                    grid=major,
+                    every node near coord/.append style={font=\footnotesize},
+                    point meta=y,
+                    nodes near coords style={
+                        /pgf/number format/fixed,
+                        /pgf/number format/precision=4,
+                        /pgf/number format/fixed zerofill
+                    }
+                ]
+                \addplot[fill=green!80!black] coordinates {
+                    (S3,0.9059) (S4,0.9256) (S5,0.9297) (S6,0.9280)
+                    (S7,0.9247) (S8,0.9191) (S9,0.9276) (S10,0.9290) (S11,0.9235) (S12,0.9240)
+                };
+                \end{axis}
+            \end{tikzpicture}
+            \caption{Confronto tra i valori di F1 per la classe \textit{damaged} ottenuti dalle configurazioni con maschera forestale.}
+            \label{fig:f1_configurazioni}
+        \end{figure}
+
+        Le configurazioni bilanciate sono state quindi analizzate più nel dettaglio. La Figura~\ref{fig:segmentazione_matrici} mostra le matrici di confusione per ciascuna delle quattro configurazioni bilanciate (S1, S2, S7, S12). La Tabella~\ref{tab:metriche_segmentazione} presenta le metriche di \textit{precision}, \textit{recall} e \textit{F1-score}, calcolate per ciascuna classe.
+        
+        \begin{figure}
+            \centering
+            \setlength{\fboxsep}{0pt}
+            \begin{subfigure}[b]{0.48\textwidth}    
+                \centering        
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 24144
+                        1 0 11665
+                        0 1 7464
+                        1 1 154980
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{S1}
+                \label{fig:conf_matrix_s1}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 23114
+                        1 0 12695
+                        0 1 7356
+                        1 1 155088
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{S2}
+                \label{fig:conf_matrix_s2}
+            \end{subfigure}
+            
+            \vspace{0.5cm}
+            
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 32704
+                        1 0 3105
+                        0 1 2220
+                        1 1 68844
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{S7}
+                \label{fig:conf_matrix_s7}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 32842
+                        1 0 2967
+                        0 1 2437
+                        1 1 68627
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{S12}
+                \label{fig:conf_matrix_s12}
+            \end{subfigure}
+            \caption{Matrici di confusione per le configurazioni con pesi bilanciati.}
+            \label{fig:segmentazione_matrici}
+        \end{figure}
+
+        \begin{table}
+            \centering
+            \caption{Metriche di \textit{precision}, \textit{recall} e F1 per ciascuna classe.}
+            \label{tab:metriche_segmentazione}
+            \begin{tabular}{lcccccc}
+                \toprule
+                \textbf{ID} &
+                \makecell{\textbf{Precision} \\ \textbf{classe 0}} & \makecell{\textbf{Recall} \\ \textbf{classe 0}} & \makecell{\textbf{F1} \\ \textbf{classe 0}} &
+                \makecell{\textbf{Precision} \\ \textbf{classe 1}} & \makecell{\textbf{Recall} \\ \textbf{classe 1}} & \makecell{\textbf{F1} \\ \textbf{classe 1}} \\
+                \midrule
+                S1  & 0.9300 & 0.9541 & 0.9419 & 0.7639 & 0.6742 & 0.7163 \\
+                S2  & 0.9243 & 0.9547 & 0.9393 & 0.7586 & 0.6455 & 0.6975 \\
+                \textbf{S7}  & \textbf{0.9568} & \textbf{0.9688} & \textbf{0.9628} & \textbf{0.9364} & \textbf{0.9133} & \textbf{0.9247} \\
+                S12 & 0.9586 & 0.9657 & 0.9621 & 0.9309 & 0.9171 & 0.9240 \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+        
+        Dall'analisi dei risultati si osservano due trend chiari:
+        \begin{itemize}
+            \item L'utilizzo della maschera forestale migliora sensibilmente le prestazioni. Questo perché grazie alla maschera forestale vengono rimosse le aree che non sono rilevanti per il compito, come zone urbane o agricole, permettendo al modello di concentrarsi esclusivamente sulle aree forestali. Riducendo il rumore nei dati, il modello riesce ad apprendere in modo più efficace. Infatti, le configurazioni S7 e S12, che utilizzano la maschera forestale, hanno ottenuto valori di F1 sulla classe \textit{damaged} superiori rispetto alle corrispondenti configurazioni S1 e S2 che non applicano la maschera.
+            \item L'aumento del \textit{batch} size da 128 a 256 produce un lieve peggioramento, sia senza maschera forestale (S1 vs S2) che con maschera forestale (S7 vs S12).
+        \end{itemize}
+        In particolare, la configurazione S7, che utilizza la maschera forestale, un \textit{batch} size di 128 e pesi bilanciati, ha ottenuto le prestazioni migliori, con un \textit{F1-score} di 0.9247 sulla classe \textit{damaged}.
+
+        Oltre all'\textit{F1-score}, si osserva un miglioramento anche in termini di \textit{precision} e \textit{recall} per la classe \textit{damaged} nelle configurazioni che utilizzano la maschera forestale. In particolare, S7 e S12 presentano valori più alti sia per \textit{precision} (rispettivamente 0.9364 e 0.9309) sia per \textit{recall} (0.9133 e 0.9171), rispetto a S1 e S2, che si fermano a valori inferiori. Questo conferma che l'uso della maschera non solo migliora il bilanciamento tra \textit{precision} e \textit{recall}, ma consente anche al modello di identificare in modo più completo e preciso le aree danneggiate.
+
+        La Figura~\ref{fig:f1_confronto_segmentazione} evidenzia visivamente le differenze di performance tra le configurazioni, mostrando chiaramente l'impatto positivo della maschera forestale.
+
+        \begin{figure}
+            \centering
+            \begin{tikzpicture}
+                \begin{axis}[
+                    ybar,
+                    bar width=15pt,
+                    ylabel={F1 classe 1},
+                    symbolic x coords={S1, S2, S7, S12},
+                    xtick=data,
+                    ymin=0.5, ymax=1.0,
+                    enlarge x limits=0.2,
+                    nodes near coords,
+                    nodes near coords align={vertical},
+                    width=0.8\textwidth,
+                    height=0.5\textwidth,
+                    grid=major,
+                    every node near coord/.append style={font=\small},
+                    point meta=y,
+                    nodes near coords style={
+                        /pgf/number format/fixed,
+                        /pgf/number format/precision=4,
+                        /pgf/number format/fixed zerofill
+                    }
+                ]
+                \addplot[fill=green!80!black] coordinates {(S1,0.7163) (S2,0.6975) (S7,0.9247) (S12,0.9240)};
+                \end{axis}
+            \end{tikzpicture}
+            \caption{Valori di F1 per la classe \textit{damaged} ottenuti dalle configurazioni bilanciate: S1 e S2 senza maschera forestale, S7 e S12 con maschera forestale}.
+            \label{fig:f1_confronto_segmentazione}
+        \end{figure}
+        
+        Oltre alle metriche numeriche, è utile osservare anche un esempio visivo del risultato di segmentazione. La Figura~\ref{fig:confronto_maschere_segmentazione} mostra il confronto tra due predizioni ottenute dal modello su un'immagine di test: una senza applicare la maschera forestale (F1 della classe \textit{damaged} pari a 0.7916) e una applicandola (F1 della classe \textit{damaged} pari a 0.9603). Inoltre a destra è riportata la mappa di \textit{ground truth} come riferimento.
+
+        \begin{figure}
+            \centering
+            \setlength{\fboxsep}{0pt}
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/361058_test_all_data.png}}
+                \caption{Risultato senza maschera}
+                \label{fig:361058_all_data}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/361058_test_filtered.png}}
+                \caption{Risultato con maschera}
+                \label{fig:361058_filtered}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/361058_ground_truth.png}}
+                \caption{Ground truth}
+                \label{fig:361058_ground_truth}
+            \end{subfigure}
+            \caption{Confronto tra le predizioni ottenute con e senza applicazione della maschera forestale. L'immagine (\subref{fig:361058_all_data}) mostra il risultato senza maschera, (F1 della classe \textit{damaged} pari a 0.7916), l'immagine (\subref{fig:361058_filtered}) mostra il risultato con maschera (F1 della classe \textit{damaged} pari a 0.9603). Per riferimento, è riportata anche la mappa di \textit{ground truth} (\subref{fig:361058_ground_truth}). In tutte le immagini le aree etichettate come \textit{damaged} sono rappresentate in bianco, mentre quelle etichettate come \textit{healthy} in nero.}
+            \label{fig:confronto_maschere_segmentazione}
+        \end{figure}
+
+        Il confronto evidenzia come l'uso della maschera forestale contribuisca a una segmentazione più focalizzata, riducendo i falsi positivi su aree non rilevanti. In entrambi i casi, il modello mostra una buona capacità di riconoscere le zone affette da bostrico, con differenze più marcate visibili ai margini delle aree danneggiate.
+        
+    \section{Valutazione dei risultati di scoperta del cambiamento}
+
+        Per la valutazione delle prestazioni nel compito di scoperta del cambiamento sono state testate quattro configurazioni, ottenute combinando due metriche di distanza (euclidea e SAM) e due varianti del \textit{dataset} (con e senza maschera forestale). Le configurazioni testate sono riassunte nella Tabella~\ref{tab:configurazioni_cambiamento}.
+
+        Per ciascuna configurazione è stata applicata la soglia automatica di Otsu ai punteggi di cambiamento, calcolati confrontando gli \textit{embedding} delle \textit{patch} corrispondenti del 2019 e del 2020. Le predizioni ottenute sono state quindi confrontate con le etichette di \textit{ground truth} per valutare le prestazioni.
+
+        La Figura~\ref{fig:change_detection_matrici} mostra le matrici di confusione ottenute per ciascuna configurazione testata (C1–C4). La Tabella~\ref{tab:change_detection_metriche} presenta le metriche di \textit{precision}, \textit{recall} e \textit{F1-score} per ciascuna classe. Ricordiamo che le configurazioni C1 e C2 utilizzano l'intero \textit{dataset} (senza maschera forestale), mentre C3 e C4 applicano la maschera forestale per limitare l'analisi alle sole aree ricoperte da vegetazione. Inoltre, C1 e C3 adottano la distanza euclidea, mentre C2 e C4 utilizzano la metrica SAM.
+
+        \begin{figure}
+            \centering
+            \setlength{\fboxsep}{0pt}
+
+            \begin{subfigure}[b]{0.48\textwidth}    
+                \centering        
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 27039
+                        1 0 8770
+                        0 1 10132
+                        1 1 152312
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{C1}
+                \label{fig:conf_matrix_c1}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 26144
+                        1 0 9665
+                        0 1 9787
+                        1 1 153657
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{C2}
+                \label{fig:conf_matrix_c2}
+            \end{subfigure}
+            
+            \vspace{0.5cm}
+            
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 33384
+                        1 0 3705
+                        0 1 2883
+                        1 1 66758
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{C3}
+                \label{fig:conf_matrix_c3}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \begin{axis}[
+                        width=6cm, height=6cm,
+                        xlabel=Predetti, ylabel=Reali,
+                        xtick={0,1}, ytick={0,1},
+                        xticklabels={Healthy, Damaged},
+                        yticklabels={Healthy, Damaged},
+                        xtick style={draw=none}, ytick style={draw=none},
+                        yticklabel style={rotate=90},
+                        xticklabel pos=upper,
+                        nodes near coords,
+                        nodes near coords style={
+                            /pgf/number format/fixed,
+                            /pgf/number format/1000 sep={},
+                            yshift=-7pt
+                        },
+                        enlargelimits=false
+                    ]
+                    \addplot[fill=green!80!black][matrix plot, mesh/cols=2, point meta=explicit, draw=black, fill=white]
+                    table [meta=C] {
+                        x y C
+                        0 0 33091
+                        1 0 3998
+                        0 1 2500
+                        1 1 67141
+                    };
+                    \end{axis}
+                \end{tikzpicture}
+                \caption{C4}
+                \label{fig:conf_matrix_c4}
+            \end{subfigure}
+
+            \caption{Matrici di confusione per le configurazioni testate nella scoperta del cambiamento.}
+            \label{fig:change_detection_matrici}
+        \end{figure}
+
+        \begin{table}
+            \centering
+            \caption{Metriche di \textit{precision}, \textit{recall} e \textit{F1-score} per ciascuna classe nelle configurazioni di \textit{change detection}.}
+            \label{tab:change_detection_metriche}
+            \begin{tabular}{ccccccc}
+                \toprule                
+                \textbf{ID} &
+                \makecell{\textbf{Precision} \\ \textbf{classe 0}} & \makecell{\textbf{Recall} \\ \textbf{classe 0}} & \makecell{\textbf{F1} \\ \textbf{classe 0}} &
+                \makecell{\textbf{Precision} \\ \textbf{classe 1}} & \makecell{\textbf{Recall} \\ \textbf{classe 1}} & \makecell{\textbf{F1} \\ \textbf{classe 1}} \\
+                \midrule
+                C1 & 0.9375 & 0.9455 & 0.9415 & 0.7273 & 0.7550 & 0.7409 \\
+                C2 & 0.9402 & 0.9402 & 0.9402 & 0.7276 & 0.7301 & 0.7288 \\
+                C3 & 0.9587 & 0.9474 & 0.9530 & 0.9206 & 0.9001 & 0.9102 \\
+                \textbf{C4} & \textbf{0.9631} & \textbf{0.9440} & \textbf{0.9534} & \textbf{0.9300} & \textbf{0.8923} & \textbf{0.9108} \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+
+        Dall'analisi delle metriche emergono due considerazioni principali. Innanzitutto, l'utilizzo della maschera forestale migliora sensibilmente le prestazioni. Le configurazioni C3 e C4 (con maschera forestale) ottengono valori di F1 più alti rispetto alle corrispondenti C1 e C2 (senza maschera forestale), indicando una maggiore capacità del sistema di concentrarsi sulle aree rilevanti, ovvero quelle ricoperte da vegetazione. In secondo luogo, la metrica SAM non comporta miglioramenti significativi rispetto alla distanza euclidea: in assenza di maschera forestale, le prestazioni della configurazione C2, ovvero quella che utilizza la SAM, risultano leggermente inferiori rispetto a quelle di C1, che utilizza la distanza euclidea. Al contrario, utilizzando la maschera forestale, la configurazione C4 con SAM ottiene un \textit{F1-score} leggermente superiore rispetto a C3, ma la differenza è trascurabile.
+
+        Analizzando in dettaglio le metriche della classe \textit{damaged}, si nota che l'uso della maschera forestale porta a un incremento sia della \textit{precision} che della \textit{recall}. Ad esempio, la configurazione C4 raggiunge una \textit{precision} di 0.9300 e un \textit{recall} di 0.8923, entrambe superiori ai valori ottenuti senza maschera (C1: 0.7273 e 0.7550). Questo indica che il sistema non solo ottiene meno falsi positivi, ma riesce anche a individuare in maniera più corretta le aree effettivamente danneggiate.
+
+        In conclusione, la configurazione C4, che combina la metrica \textit{SAM} con l'applicazione della maschera forestale, ha raggiunto le migliori prestazioni, con un \textit{F1-score} di 0.9108 sulla classe \textit{damaged}. La Figura~\ref{fig:f1_confronto_change_detection} evidenzia visivamente tali differenze, sottolineando l'impatto positivo della maschera anche nel compito di \textit{change detection}.
+
+        \begin{figure}
+            \centering
+            \begin{tikzpicture}
+                \begin{axis}[
+                    ybar,
+                    bar width=15pt,
+                    ylabel={F1 classe 1},
+                    symbolic x coords={C1, C2, C3, C4},
+                    xtick=data,
+                    ymin=0.5, ymax=1.0,
+                    enlarge x limits=0.2,
+                    nodes near coords,
+                    nodes near coords align={vertical},
+                    width=0.8\textwidth,
+                    height=0.5\textwidth,
+                    grid=major,
+                    every node near coord/.append style={font=\small},
+                    point meta=y,
+                    nodes near coords style={
+                        /pgf/number format/fixed,
+                        /pgf/number format/precision=4,
+                        /pgf/number format/fixed zerofill
+                    }
+                ]
+                \addplot[fill=green!80!black] coordinates {(C1,0.7409) (C2,0.7288) (C3,0.9102) (C4,0.9108)};
+                \end{axis}
+            \end{tikzpicture}
+            \caption{Confronto tra i valori di F1 per la classe \textit{damaged} ottenuti nelle configurazioni di \textit{change detection}.}
+            \label{fig:f1_confronto_change_detection}
+        \end{figure}
+
+        Anche in questo caso, oltre ai valori numerici, è utile osservare un confronto visivo tra le mappe di cambiamento. La Figura~\ref{fig:confronto_maschere_change_detection} mostra il confronto tra l'output del sistema senza l'utilizzo della maschera forestale (F1 della classe \textit{damaged} pari a 0.3230) e con l'applicazione della maschera (F1 della classe \textit{damaged} pari a 0.8503). Inoltre a destra è riportata la mappa di \textit{ground truth} come riferimento. L'immagine di riferimento è la stessa mostrata nella Figura~\ref{fig:esempio_componenti_dataset}, dove sono riportate anche le immagini reali del 2019 e del 2020.
+
+        \begin{figure}
+            \centering
+            \setlength{\fboxsep}{0pt}
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_all_data_change_detection.png}}
+                \caption{Risultato senza maschera}
+                \label{fig:change_all_data}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_filtered_change_detection.png}}
+                \caption{Risultato con maschera}
+                \label{fig:change_filtered}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.32\textwidth}
+                \fcolorbox{black}{white}{\includegraphics[width=\textwidth]{images/264954_ground_truth2.png}}
+                \caption{Ground truth}
+                \label{fig:change_ground_truth}
+            \end{subfigure}
+            \caption{Confronto tra le mappe di cambiamento ottenute con e senza applicazione della maschera forestale. L'immagine (\subref{fig:change_all_data}) mostra il risultato senza maschera, (F1 della classe \textit{damaged} pari a 0.3230), l'immagine (\subref{fig:change_filtered}) mostra il risultato con maschera (F1 della classe \textit{damaged} pari a 0.8503). Per riferimento, è riportata anche la mappa di \textit{ground truth} (\subref{fig:change_ground_truth}). In tutte le immagini le aree etichettate come \textit{damaged} sono rappresentate in bianco, mentre quelle etichettate come \textit{healthy} in nero.}
+            \label{fig:confronto_maschere_change_detection}
+        \end{figure}
+
+        Sebbene l'analisi si sia focalizzata principalmente sull'\textit{F1-score} della classe \textit{damaged}, è utile considerare anche le altre metriche. In particolare, la \textit{precision} migliora sensibilmente con l'applicazione della maschera forestale (C3 e C4), indicando una riduzione dei falsi positivi. Questo è desiderabile, poiché consente di segnalare come danneggiate solo le aree realmente colpite, evitando sovrastime. Anche il \textit{recall} risulta più alto nelle configurazioni filtrate, suggerendo una migliore capacità del modello di rilevare le zone colpite. Complessivamente, la configurazione C4 mostra il miglior equilibrio tra \textit{precision} e \textit{recall} sulla classe di interesse, confermando l'efficacia dell'approccio con SAM e filtro.

@@ -1,0 +1,47 @@
+\chapter{Introduzione}
+    \label{chap:introduzione}
+    
+    \section{Obiettivi della tesi}
+
+        Le foreste europee stanno affrontando una crescente minaccia: il bostrico tipografo, un piccolo insetto capace di provocare danni enormi agli abeti rossi. Rilevare tempestivamente queste infestazioni è fondamentale per limitare le perdite e intervenire in modo efficace. Tuttavia, farlo manualmente su vaste aree è spesso complesso: servono strumenti automatici, rapidi e affidabili.
+
+        Questa tesi si inserisce in questo contesto, con l'obiettivo di sviluppare un sistema in grado di analizzare immagini satellitari per individuare le aree forestali danneggiate. Il lavoro si basa sui dati della missione Sentinel-2, che fornisce immagini multispettrali della superficie terrestre ad alta risoluzione, e sfrutta tecniche di \textit{deep learning} per l'elaborazione automatica delle informazioni. Il sistema proposto affronta due compiti principali:
+        \begin{itemize}
+            \item la segmentazione semantica, che permette di analizzare un'immagine e classificare ogni pixel come sano (\textit{healthy}) o danneggiato (\textit{damaged});
+            \item la scoperta del cambiamento (\textit{change detection}), che confronta due immagini della stessa area acquisite in momenti diversi, per evidenziare le zone in cui la vegetazione è peggiorata nel tempo, suggerendo possibili nuovi focolai di infestazione.
+        \end{itemize}
+
+        Per il primo compito è stato utilizzato un modello pre-addestrato, adattato al contesto specifico con un'operazione detta \textit{fine-tuning}. Questo ha permesso alla rete di imparare a riconoscere le caratteristiche distintive delle aree forestali danneggiate dal bostrico.
+
+        Nel secondo compito, invece, il modello pre-addestrato è stato usato in modo diverso: senza ulteriori fasi di addestramento, viene sfruttato come estrattore di rappresentazioni (\textit{embedding}) per poter confrontare le immagini delle due epoche. Le differenze tra questi vettori permettono di stimare in modo non supervisionato dove si sono verificati cambiamenti significativi nella vegetazione.
+
+        L'intero sistema è stato testato su un \textit{dataset} reale di immagini relative a foreste della Repubblica Ceca, permettendo di valutare l'impatto delle varie scelte progettuali.
+
+    \section{Contesto applicativo}
+
+        Negli ultimi anni, il bostrico tipografo è diventato uno dei principali responsabili del degrado delle foreste europee, in particolare di quelle composte da abete rosso. La sua diffusione è stata favorita da eventi climatici estremi come siccità, ondate di calore e tempeste, che indeboliscono gli alberi e li rendono più vulnerabili all'attacco.
+
+        Quando un focolaio di bostrico si espande, può uccidere rapidamente migliaia di alberi, alterando l'equilibrio dell'ecosistema, riducendo la biodiversità e causando danni economici. Riuscire a individuare tempestivamente le aree colpite è quindi fondamentale per pianificare interventi mirati e contenere l'infestazione. Tuttavia, controllare manualmente vaste superfici boschive è difficile, dispendioso e spesso poco efficace.
+
+        \'E qui che entra in gioco il telerilevamento satellitare: grazie a missioni come Sentinel-2, oggi è possibile osservare il territorio con regolarità, ottenendo immagini multispettrali dettagliate e aggiornate. Queste immagini forniscono informazioni preziose sullo stato della vegetazione, anche in zone remote o difficilmente accessibili.
+
+        L'utilizzo di metodi automatici basati su tecniche di \textit{deep learning} apre nuove possibilità: le reti neurali possono analizzare grandi quantità di dati e individuare segnali deboli o nascosti che potrebbero sfuggire all'occhio umano. In particolare, due approcci risultano particolarmente promettenti:
+
+        \begin{itemize}
+            \item la segmentazione semantica, utile per mappare con precisione le zone già danneggiate;
+            \item la \textit{change detection}, che permette di evidenziare eventuali peggioramenti confrontando immagini di anni diversi.
+        \end{itemize}
+
+        Il contesto applicativo di questa tesi è quindi quello della protezione e del monitoraggio delle foreste, con attenzione alla rilevazione dei danni da bostrico. L'obiettivo è sviluppare strumenti automatici, precisi e utilizzabili su larga scala, in grado di supportare le attività di gestione ambientale sfruttando le potenzialità dei dati satellitari e dell'intelligenza artificiale.
+
+    \section{Struttura del documento}
+
+        La tesi è organizzata in sei capitoli, ciascuno dei quali affronta una fase specifica del lavoro, dalla parte teorica fino alla valutazione sperimentale:
+        \begin{itemize}
+            \item Il Capitolo~\ref{chap:introduzione} introduce gli obiettivi della tesi, il contesto applicativo e la struttura del documento.
+            \item Il Capitolo~\ref{chap:stato_dell_arte} è dedicato allo stato dell'arte presenta la missione Sentinel-2, con una panoramica sulle sue applicazioni nel telerilevamento ambientale, e descrive i principali approcci alla segmentazione semantica e alla \textit{change detection} basata su immagini satellitari.
+            \item Il Capitolo~\ref{chap:approccio_segmentazione_semantica} descrive l'approccio proposto per il compito di segmentazione semantica, incluse le scelte legate alla costruzione del \textit{dataset}, all'architettura del modello e alla fase di addestramento.
+            \item Il Capitolo~\ref{chap:approccio_scoperta_cambiamento} illustra la metodologia adottata per la scoperta del cambiamento, basata sul confronto tra rappresentazioni vettoriali di immagini acquisite in momenti diversi, e descrive le metriche utilizzate per quantificare le differenze.
+            \item Il Capitolo~\ref{chap:sperimentazione} è dedicato alla fase sperimentale, riportando i dettagli del \textit{dataset} utilizzato, le configurazioni testate, e i risultati ottenuti sia per la segmentazione semantica che per la \textit{change detection}.
+            \item Il Capitolo~\ref{chap:conclusioni} raccoglie le conclusioni, riassume il lavoro svolto, discute i principali risultati e propone possibili sviluppi futuri.
+        \end{itemize}

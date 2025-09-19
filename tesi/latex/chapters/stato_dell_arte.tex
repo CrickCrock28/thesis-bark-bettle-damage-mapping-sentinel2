@@ -1,0 +1,77 @@
+\chapter{Stato dell'arte}
+    \label{chap:stato_dell_arte}
+
+    \section{Il telerilevamento con Sentinel-2}
+        \label{sec:il_telerilevamento_con_sentinel_2}
+
+        Il telerilevamento satellitare rappresenta una tecnologia fondamentale per l'osservazione della superficie terrestre su larga scala. Negli ultimi anni, una delle missioni satellitari più avanzate e ampiamente utilizzate è Sentinel-2, sviluppata nell'ambito del programma Copernicus dell'Agenzia Spaziale Europea (ESA) \cite{drusch2012sentinel}.
+
+        La costellazione Sentinel-2 è composta da due satelliti (Sentinel-2A e Sentinel-2B) in orbita eliosincrona, un'orbita polare che consente al satellite di sorvolare la stessa area terrestre sempre alla stessa ora solare locale. I due satelliti percorrono orbite identiche ma sfasate di 180°, garantendo una copertura globale ogni cinque giorni. Ciascun satellite è equipaggiato con uno strumento multispettrale (MSI – \textit{MultiSpectral Instrument}) che acquisisce dati in 13 bande spettralli riportate nella Tabella~\ref{tab:sentinel_bands} \cite{drusch2012sentinel}.
+
+        \begin{table}
+            \centering
+            \caption{Bande multispettrali di Sentinel-2 \cite{sentinelhubbands}.}
+            \label{tab:sentinel_bands}
+            \begin{tabular}{ccc}
+                \toprule
+                \textbf{Banda} & \makecell{\textbf{Risoluzione}\\\textbf{(m/px)}} & \makecell{\textbf{Lunghezza d'onda} \\ \textbf{centrale (nm)}} \\
+                \midrule
+                B01 (Aerosol) & 60 & 443 \\
+                B02 (Blu) & 10 & 490 \\
+                B03 (Verde) & 10 & 560 \\
+                B04 (Rosso) & 10 & 665 \\
+                B05 (Red Edge) & 20 & 705 \\
+                B06 & 20 & 740 \\
+                B07 & 20 & 783 \\
+                B08 (NIR) & 10 & 842 \\
+                B8A & 20 & 865 \\
+                B09 & 60 & 945 \\
+                B10 & 60 & 1375 \\
+                B11 (SWIR) 1 & 20 & 1610 \\
+                B12 (SWIR) 2 & 20 & 2190 \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+        
+        La Figura~\ref{fig:sentinel_orbit} mostra la configurazione orbitale dei due satelliti Sentinel-2, evidenziando la natura eliosincrona dell'orbita e lo sfasamento di $180^\circ$ tra le traiettorie dei due satelliti.
+
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.8\textwidth]{images/sentinel_2_orbit.png}
+            \caption{Configurazione orbitale dei satelliti Sentinel-2 \cite{drusch2012sentinel}.}
+            \label{fig:sentinel_orbit}
+        \end{figure}
+
+        L'elevata risoluzione spettrale e spaziale, unita ad un'ampia copertura spaziale (circa 290~km per ogni acquisizione) e ad un'elevata frequenza di rivisitazione, rende Sentinel-2 particolarmente adatto per il monitoraggio della vegetazione, il rilevamento di cambiamenti nell'uso del suolo, la gestione delle risorse idriche e la risposta a disastri naturali \cite{li2017global}.
+
+        La disponibilità crescente di grandi quantità di dati da Sentinel-2 ha portato allo sviluppo di \textit{dataset} su larga scala per il \textit{training} di modelli di \textit{deep learning}. BigEarthNet è stato tra i primi ad offrire \textit{patch} multispettrali etichettate secondo la nomenclatura CORINE, una classificazione dell'uso (agricolo, urbano, forestale ecc...) e copertura del suolo sviluppata dall'Unione Europea e promossa dal programma Copernicus \cite{clasen2024reben}.
+
+        Grazie alla combinazione di caratteristiche tecniche (come l'elevata risoluzione spettrale e temporale), alla disponibilità gratuita dei dati e alla presenza di \textit{dataset} già strutturati per l'addestramento di modelli, Sentinel-2 rappresenta oggi uno strumento centrale nell'acquisizione di dati per l'addestramento di algoritmi basati su \textit{machine learning} nel dominio del \textit{remote sensing}.
+
+    \section{Segmentazione semantica}
+
+        La segmentazione semantica è un compito fondamentale nell'elaborazione di immagini \cite{csurka2023semantic}. Essa associa ad ogni pixel dell'immagine un'etichetta appartenente ad una classe semantica predefinita. Il processo di segmentazione semantica consente, ad esempio, di identificare la presenza di oggetti o regioni rilevanti, ma anche di delinearne precisamente i contorni, facilitando la comprensione dell'aspetto degli oggetti e delle loro relazioni spaziali \cite{csurka2023semantic}. A differenza della classificazione tradizionale, che opera sull'intera immagine o su porzioni di essa (\textit{patch}), la segmentazione semantica produce una mappa dettagliata a livello di singolo pixel (\textit{pixel-wise}), utile per rappresentare accuratamente la struttura spaziale della scena osservata.
+
+        Nel contesto del telerilevamento, la segmentazione semantica ha assunto un ruolo chiave grazie alla sua capacità di supportare applicazioni come la mappatura dell'uso del suolo, il monitoraggio delle colture, la rilevazione di eventi estremi e la valutazione dello stato di salute della vegetazione. Le immagini satellitari fornite dalla missione Sentinel-2 \cite{drusch2012sentinel, li2017global} rappresentano una fonte importante per questi compiti, grazie alla varietà di bande spettrali acquisite, all'elevata risoluzione spaziale e all'acquisizione regolare e frequente, che consentono analisi dettagliate e aggiornate delle superfici terrestri.
+
+        Tra gli approcci sviluppati per affrontare il problema della segmentazione semantica, alcuni si basano su metodi supervisionati tradizionali, come Random Forest \cite{breiman2001random}, Support Vector Machine \cite{joachims1998svm} e XGBoost \cite{chen2016xgboost}, applicati a dati multispettrali o a indici vegetazionali derivati da Sentinel-2 \cite{silvia2023}. Sebbene efficaci per compiti di classificazione binaria, come la distinzione tra area danneggiate da infezioni di bostrico e non danneggiate, questi modelli non sfruttano appieno la struttura spaziale delle immagini.
+
+        Con l'introduzione di architetture di \textit{deep learning}, come U-Net \cite{ronneberger2015unet} e SegNet \cite{badrinarayanan2017segnet}, è stato possibile migliorare significativamente la qualità della segmentazione. U-Net, in particolare, è stata ampiamente adottata in ambito ambientale per la sua capacità di combinare informazioni locali e globali tramite \textit{skip connections}, ottenendo ottimi risultati anche su immagini Sentinel-2 ad esempio in compiti di rilevamento di incendi boschivi e segmentazione di aree forestali colpite da infestazioni di insetti \cite{aldabbagh2023wildfire, titania2024, zhang2022unetpp}.
+        
+        Diversi lavori hanno proposto l'integrazione di meccanismi di \textit{eXplainable Artificial Intelligence} (XAI) basati su attenzione per rafforzare la rappresentazione ottenuta dal modello. L'attenzione spaziale permette di valorizzare le regioni più rilevanti dell'immagine, ad esempio nel rilevamento della deforestazione \cite{john2022attentionunet}, nella mappatura dei danni causati da infestazioni di bostrico \cite{zhang2022unetpp, avalon2025}. Invece, l'attenzione che si focalizza sui canali può evidenziare le bande spettrali più informative, consentendo al modello di concentrarsi sui canali che descrivono meglio lo stato della vegetazione \cite{titania2024}.
+
+        Un'altra linea di ricerca si è focalizzata su approcci pixel-centrici, nei quali ogni pixel è rappresentato attraverso il suo contesto locale, sotto forma di \textit{patch}. Questo tipo di rappresentazione ha dimostrato robustezza in presenza di dati rumorosi o transizioni complesse tra classi. AVALON, ad esempio, adotta una CNN con attenzione spaziale su \textit{patch} locali centrate sui pixel \textit{target}, ottenendo segmentazioni più robuste sui margini nel contesto del rilevamento di aree forestali danneggiate da infestazioni di bostrico \cite{avalon2025}.
+
+        SILVIA, ad esempio, combina XGBoost e indici vegetazionali con la tecnica SHAP, consentendo di analizzare il contributo delle singole feature alle decisioni del modello nel contesto della mappatura delle aree forestali infestate da bostrico \cite{silvia2023}. Questo tipo di trasparenza è particolarmente importante per applicazioni operative in campo forestale.
+
+    \section{Scoperta del cambiamento}
+
+        La rilevazione automatica del cambiamento (o \textit{change detection}) consente di identificare variazioni tra immagini della stessa area geografica ottenute a distanza di tempo (bi-temporali). Questa capacità è fondamentale per monitorare fenomeni come il degrado forestale, la deforestazione o eventi estremi come incendi e inondazioni \cite{cheng2024review}. Ad esempio, in ambito forestale, la \textit{change detection} supporta il rilevamento precoce di disturbi come l'infestazione da bostrico \cite{dalponte2023bark}.
+
+        Le tecniche di \textit{change detection} possono essere divise in approcci supervisionati e non supervisionati. I metodi non supervisionati sono largamente utilizzati nel telerilevamento grazie alla loro capacità di operare anche in assenza di etichette di \textit{training}, sfruttando strategie basate sul confronto diretto tra le immagini \cite{cheng2024review}. Tra queste, la \textit{Change Vector Analysis} (CVA) è una delle più utilizzate: confronta, per ogni pixel, i valori delle bande spettrali registrati delle due immagini e calcola quanto essi siano cambiati nel tempo. Un cambiamento significativo nei valori spettrali può indicare, ad esempio, un'alterazione dello stato della vegetazione o del suolo. Alcune varianti moderne della CVA integrano indici vegetazionali o strategie di riduzione della dimensionalità come la PCA per migliorare la separabilità tra classi \cite{white2005redattack}.
+
+        Negli ultimi anni, l'avvento del \textit{deep learning} ha rivoluzionato anche la rilevazione automatica del cambiamento, introducendo modelli in grado di apprendere rappresentazioni complesse direttamente dai dati multispettrali. In particolare, sono stati sviluppati approcci supervisionati basati su architetture siamesi, \textit{encoder–decoder} o modelli differenziali, che confrontano direttamente le immagini bi-temporali \cite{cheng2024review}. Tuttavia, a causa della scarsità di etichette affidabili nel dominio ambientale, ha preso piede l'uso di metodi non supervisionati, come gli \textit{autoencoder} \cite{phantasm2025}, o l'utilizzo di modelli pre-addestrati per generare rappresentazioni vettoriali che catturano il contenuto semantico delle immagini da riutilizzare nella \textit{change detection}.
+
+        Questi ultimi approcci, spesso definiti come \textit{Deep CVA}, applicano la logica della \textit{Change Vector Analysis} non più nello spazio spettrale grezzo, ma in uno spazio semantico appreso da modelli pre-addestrati su compiti correlati, come la segmentazione semantica \cite{phantasm2025}. Questa strategia consente di migliorare la capacità di distinguere le aree cambiate, pur mantenendo una struttura non supervisionata, adatta agli scenari reali. In risposta alla limitata disponibilità di etichette affidabili nel dominio ambientale, questi metodi ibridi offrono un compromesso efficace: riutilizzano rappresentazioni ad alto livello già apprese, riducendo la necessità di \textit{ground truth} senza sacrificare la precisione, e combinano così la potenza dei modelli di \textit{deep learning} con la flessibilità dei metodi non supervisionati.
+        
+        Un esempio rilevante in questo ambito è rappresentato da PHANTASM \cite{phantasm2025}, un metodo non supervisionato che estende la strategia della CVA con l'integrazione di informazioni spettrali, indici di vegetazione e rappresentazioni spettrali-spaziali apprese. In particolare, PHANTASM utilizza una U-Net pre-addestrata per la segmentazione semantica delle tipologie forestali, ottenendo così un \textit{embedding} per ogni pixel, che viene confrontato con il corrispondente \textit{embedding} di un'immagine Sentinel-2 acquisita in un momento diverso. Questa strategia è stata applicata alla mappatura degli effetti di infestazioni da bostrico, dimostrando come sia possibile ottenere buone prestazioni in assenza di etichette esplicite, grazie all'uso di modelli pre-addestrati su compiti correlati, come la segmentazione semantica dei tipi di foreste.

@@ -1,0 +1,36 @@
+\chapter{Conclusioni}
+    \label{chap:conclusioni}
+
+    \section{Riepilogo del lavoro svolto}
+
+        Nel corso di questa tesi è stato sviluppato un sistema in grado di rilevare automaticamente i danni forestali causati dal bostrico tipografo, utilizzando immagini multispettrali acquisite dalla missione Sentinel-2.
+
+        Il lavoro ha affrontato due compiti principali. Il primo è la segmentazione semantica, che ha permesso di classificare ogni pixel come sano o danneggiato, sfruttando una rete neurale convoluzionale pre-addestrata sulla classificazione del suolo mediante il \textit{dataset} BigEarthNet v2.0 e basata sull'architettura ResNet-50. Questa rete è stata riadattata al nuovo compito mediante \textit{fine-tuning}: il \textit{layer} finale è stato sostituito con un classificatore binario, e l'intero modello è stato riaddestrato, mantenendo invariati i pesi di partenza provenienti dal pre-addestramento. Il secondo compito è la scoperta del cambiamento (\textit{change detection}), basata sul confronto tra immagini acquisite in anni diversi e sull'analisi delle variazioni attraverso rappresentazioni vettoriali (\textit{embedding}) ottenute dallo stesso modello utilizzato come estrattore di caratteristiche, rimuovendo il classificatore finale.
+
+        Per entrambi i compiti è stato utilizzato un \textit{dataset} reale relativo a diverse aree forestali della Repubblica Ceca, in cui sono disponibili immagini satellitari del 2019 (vegetazione sana) e del 2020 (vegetazione danneggiata), mappe binarie delle etichette e maschere forestali. Sono stati preprocessati i dati satellitari del 2019 e del 2020, costruendo un \textit{dataset} di \textit{patch} locali associate ad etichette binarie. È stato inoltre implementato un sistema completo per l'addestramento, la validazione e il test del modello, con salvataggio dei risultati e delle mappe prodotte.
+
+        Dopo la fase di progettazione e implementazione, è stata condotta una valutazione sperimentale, testando diverse configurazioni del sistema. Per il compito di segmentazione semantica sono stati analizzati gli effetti dell'utilizzo della maschera forestale, della dimensione del \textit{batch} e dei pesi assegnati alle due classi nella funzione di perdita, al fine di gestire lo sbilanciamento tra classi. Per il compito di scoperta del cambiamento, sono state confrontate due diverse metriche di distanza – la distanza euclidea e la Spectral Angle Mapper (SAM) – applicate sugli \textit{embedding} delle \textit{patch} corrispondenti del 2019 e del 2020. In entrambi i casi, le configurazioni sono state valutate con l'obiettivo di identificare le combinazioni più efficaci in termini di accuratezza, precisione e capacità di generalizzazione.
+
+    \section{Considerazioni sui risultati}
+
+        I risultati ottenuti mostrano che il sistema proposto è in grado di rilevare in modo efficace i danni causati dal bostrico tipografo, sia attraverso la segmentazione semantica che tramite la scoperta del cambiamento.
+
+        Nel caso della segmentazione, le configurazioni migliori hanno raggiunto valori di \textit{F1-score} superiori a 0.92 sulla classe \textit{damaged}, dimostrando una buona capacità del modello di distinguere tra aree sane e danneggiate. L'uso della maschera forestale si è rivelato particolarmente utile per filtrare i dati, infatti ha permesso di ridurre il rumore dovuto a zone non rilevanti (come aree urbane o agricole), migliorando la precisione delle predizioni. Questo risultato è stato reso possibile anche grazie al riutilizzo di una rete neurale pre-addestrata su BigEarthNet v2.0 per la classificazione del suolo, che ha fornito al sistema una rappresentazione iniziale efficace per l'analisi di immagini satellitari.
+
+        Anche nel compito di \textit{change detection}, l'approccio non supervisionato basato sugli \textit{embedding} ha portato a risultati incoraggianti. Le configurazioni che utilizzano la Spectral Angle Mapper (SAM), combinata con la maschera forestale, hanno ottenuto buone prestazioni, con valori di \textit{F1-score} fino a 0.91. Questo dimostra che è possibile evidenziare in modo affidabile le zone soggette a cambiamenti significativi, anche senza l'uso di etichette di \textit{ground truth}.
+
+        Nel complesso, il sistema ha mostrato buone prestazioni in entrambi i compiti, confermando che l'utilizzo di modelli pre-addestrati, combinato con opportune strategie di \textit{preprocessing} e valutazione, può rappresentare una soluzione efficace e accessibile per il monitoraggio dei danni forestali su larga scala.
+
+    \section{Sviluppi futuri}
+
+        Il lavoro svolto in questa tesi ha dimostrato l'efficacia di un approccio basato su \textit{deep learning} per la rilevazione dei danni forestali da bostrico, ma lascia spazio a numerosi miglioramenti e approfondimenti.
+
+        Un primo possibile sviluppo riguarda l'utilizzo di architetture più avanzate, come modelli con meccanismi di attenzione spaziale o canale (già discussi nel Capitolo~\ref{chap:stato_dell_arte}, ad es. AVALON~\cite{avalon2025} e TITANIA~\cite{titania2024}) o reti progettate specificamente per la \textit{change detection}. Questo potrebbe permettere una rappresentazione più accurata delle variazioni nel tempo e una maggiore precisione nella localizzazione dei danni.
+
+        Per la segmentazione semantica, un possibile sviluppo futuro riguarda l'introduzione di tecniche di \textit{data augmentation} durante la fase di addestramento. L'uso di trasformazioni come rotazioni, riflessioni, variazioni di luminosità o rumore artificiale potrebbe rendere il modello più robusto a cambiamenti nelle condizioni atmosferiche, nella stagionalità e nella distribuzione spettrale delle immagini. Questo approccio aiuterebbe a migliorare la generalizzazione del sistema, specialmente quando si lavora con \textit{dataset} limitati o poco variabili.
+
+        Un altro possibile sviluppo riguarda il confronto tra le rappresentazioni vettoriali nella \textit{change detection}. In questa tesi sono state utilizzate due metriche di distanza (euclidea e Spectral Angle Mapper), ma sarebbe utile sperimentare anche altre distanze, come la \textit{cosine similarity}, la distanza di Mahalanobis e così via, per valutare quale fornisca i risultati migliori in termini di rilevamento dei cambiamenti. Inoltre, l'integrazione di informazioni temporali o contestuali potrebbe arricchire le rappresentazioni e migliorare la capacità del modello di distinguere tra cambiamenti reali e rumore.
+
+        Dal punto di vista dei dati, sarebbe utile ampliare il \textit{dataset} includendo aree geografiche diverse o intervalli temporali più lunghi, per valutare la generalizzabilità del sistema. L'integrazione con altri sensori satellitari o con dati climatici potrebbe arricchire ulteriormente le informazioni a disposizione del modello.
+
+        Infine, un'interfaccia utente che permetta di visualizzare in modo interattivo i risultati delle analisi potrebbe rendere il sistema più fruibile da parte di enti pubblici, gestori forestali o ricercatori ambientali.
